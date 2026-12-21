@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Merry Christmas</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #040309;
+    font-family: "Georgia", "Times New Roman", "Noto Serif SC", serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #stage { position: fixed; inset: 0; display: block; }
+
+  /* 开场遮罩：礼物盒 */
+  #intro {
+    position: fixed; inset: 0; z-index: 30;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 62%, #160a1d 0%, #040309 72%);
+    transition: opacity 1s ease;
+  }
+  #intro.hide { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 1s ease; }
+  #intro .tip {
+    color: #f3d9e6; letter-spacing: 0.35em; font-size: 15px;
+    text-indent: 0.35em; margin-bottom: 30px; opacity: 0.85;
+  }
+  .gift { position: relative; width: 96px; height: 92px; cursor: pointer; animation: giftFloat 2.6s ease-in-out infinite; }
+  @keyframes giftFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+  .gift .box {
+    position: absolute; bottom: 0; width: 96px; height: 62px;
+    background: linear-gradient(160deg, #ff9ec7, #e8609b);
+    border-radius: 8px; box-shadow: 0 0 44px rgba(255,158,199,0.6), inset 0 -8px 16px rgba(150,30,80,0.35);
+  }
+  .gift .lid { position: absolute; top: 18px; width: 108px; height: 24px; left: -6px; background: linear-gradient(160deg, #ffb7d5, #f075ab); border-radius: 6px; }
+  .gift .ribbon-v { position: absolute; top: 0; bottom: 0; left: 44px; width: 8px; background: #ffe3ee; }
+  .gift .ribbon-h { position: absolute; top: 18px; left: 0; width: 96px; height: 8px; background: #ffe3ee; }
+  .gift .bow { position: absolute; top: -10px; left: 30px; width: 36px; height: 22px; }
+  .gift .bow::before, .gift .bow::after { content: ""; position: absolute; top: 0; width: 18px; height: 20px; background: #ffe3ee; border-radius: 50% 50% 50% 0; }
+  .gift .bow::before { left: 0; transform: rotate(-30deg); }
+  .gift .bow::after { right: 0; transform: rotate(30deg) scaleX(-1); }
+  #intro .hint { margin-top: 30px; color: #c9a7bb; font-size: 13px; letter-spacing: 0.2em; }
+
+  /* 文字层 */
+  #overlay { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+  .line { position: absolute; opacity: 0; transition: opacity 1.6s ease; }
+  .line.show { opacity: 1; }
+
+  /* 右侧手写体英文标题（对齐参考视频：树的右上方） */
+  #enTitle {
+    top: 22%; right: 7%;
+    font-family: "Georgia", "Times New Roman", serif;
+    font-style: italic; font-weight: 400;
+    font-size: clamp(20px, 4.6vw, 32px);
+    color: #ffe9f2; letter-spacing: 0.03em;
+    text-shadow: 0 0 16px rgba(255,160,200,0.8), 0 0 36px rgba(255,120,180,0.4);
+    white-space: nowrap;
+  }
+  /* 右侧中文寄语（参考视频结尾出现） */
+  #msg {
+    top: 33%; right: 7%; width: 30%;
+    color: #f2dde8; font-size: clamp(12px, 3vw, 15px);
+    line-height: 1.9; letter-spacing: 0.06em; font-weight: 300;
+    text-shadow: 0 0 12px rgba(255,150,190,0.3);
+    text-align: left;
+  }
+  #msg .to { color: #ffd3e6; }
+
+  #replay {
+    position: fixed; right: 20px; bottom: 20px; z-index: 25;
+    pointer-events: auto; cursor: pointer;
+    color: #e9b7cd; border: 1px solid rgba(233,183,205,0.4);
+    background: rgba(20,10,26,0.5); border-radius: 999px;
+    padding: 10px 18px; font-size: 13px; letter-spacing: 0.15em;
+    opacity: 0; transition: opacity 1s ease; backdrop-filter: blur(6px);
+  }
+  #replay.show { opacity: 1; }
+  #replay:active { transform: scale(0.96); }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div id="overlay">
+  <div id="enTitle" class="line">Merry Christmas</div>
+  <div id="msg" class="line">
+    <span class="to">致 最特别的你</span><br>
+    圣诞快乐！<br>
+    但愿这个冬天，爱与好运同在，<br>
+    在无法预料的未来里，<br>
+    我们平安就好。<br>
+    愿眉目舒展，顺问冬安。
+  </div>
+</div>
+
+<div id="replay">再看一遍</div>
+
+<div id="intro">
+  <div class="tip">有一份礼物，想送给你</div>
+  <div class="gift" id="giftBtn">
+    <div class="box"></div>
+    <div class="lid"></div>
+    <div class="ribbon-v"></div>
+    <div class="ribbon-h"></div>
+    <div class="bow"></div>
+  </div>
+  <div class="hint">轻点礼物 · 打开惊喜</div>
+</div>
+
+<script>
+/* ============================================================
+   复刻参考视频：礼物发光 → 光线螺旋拉升 → 底部粉光弥散
+   → 粒子自下而上聚拢成蓬松圣诞树 → 三条粉色螺旋灯带
+   → 树顶镂空爱心 → 右侧手写英文与中文寄语
+   阶段：1 礼物光散 / 2 螺旋光轨 / 3 底部弥散 / 4 聚树 / 5 灯带爱心 / 6 文字定格
+   ============================================================ */
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+resize();
+window.addEventListener('resize', resize);
+
+/* ---------- 配置 ---------- */
+const CONFIG = {
+  particleCount: 1300,
+  baseHue: 332,
+  treeHeight: () => Math.min(H * 0.5, 500),
+  treeBaseY: () => H * 0.72,
+  treeCenterX: () => W * 0.42,
+};
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+const easeInOut = t => t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t+2, 2)/2;
+
+let phase = 0, phaseStart = 0, started = false;
+
+/* ---------- 树目标点：分层圆台叠加成蓬松三角 ---------- */
+const treeParticles = [];
+function buildTreeTargets() {
+  treeParticles.length = 0;
+  const cx = CONFIG.treeCenterX(), baseY = CONFIG.treeBaseY(), th = CONFIG.treeHeight();
+  const maxR = Math.min(W, H) * 0.27;
+  for (let i = 0; i < CONFIG.particleCount; i++) {
+    const t = Math.pow(Math.random(), 0.8);            // 0 底 → 1 顶
+    const y = baseY - t * th;
+    const radius = (1 - t) * maxR + 5;
+    // 外沿毛茸：半径带随机外翻
+    const ang = Math.random() * Math.PI * 2;
+    const r = radius * Math.sqrt(Math.random()) * (1 + rand(-0.12, 0.18));
+    const tx = cx + Math.cos(ang) * r;
+    const ty = y + rand(-8, 8);
+    treeParticles.push({
+      sx: cx + rand(-16, 16), sy: baseY + 14,
+      tx, ty, x: cx, y: baseY + 14,
+      size: rand(1.0, 2.4),
+      hue: CONFIG.baseHue + rand(-16, 16),
+      light: rand(0.55, 1),
+      tw: Math.random() * Math.PI * 2,
+      twSpeed: rand(0.02, 0.07),
+      // 自下而上分层生长延迟
+      grow: t,
+    });
+  }
+}
+buildTreeTargets();
+
+/* ---------- 背景星尘（参考视频深色星空） ---------- */
+const stars = [];
+function initStars() {
+  stars.length = 0;
+  const n = Math.floor(W * H / 7000);
+  for (let i = 0; i < n; i++) {
+    stars.push({ x: rand(0, W), y: rand(0, H), r: rand(0.4, 1.6), o: rand(0.2, 0.7), tw: rand(0, 6.28) });
+  }
+}
+initStars();
+
+/* ---------- 螺旋光轨（阶段 2） ---------- */
+const spiral = [];
+function buildSpiral() {
+  spiral.length = 0;
+  const cx = CONFIG.treeCenterX(), baseY = CONFIG.treeBaseY(), th = CONFIG.treeHeight();
+  for (let i = 0; i < 160; i++) {
+    const t = i / 159;
+    const ang = t * Math.PI * 4.2 - Math.PI / 2;
+    const y = baseY - t * th * 0.9;
+    const radius = (1 - t) * Math.min(W, H) * 0.24 + 4;
+    spiral.push({ x: cx + Math.cos(ang) * radius, y, t });
+  }
+}
+buildSpiral();
+
+/* ---------- 阶段时长（对齐参考视频节奏，秒） ---------- */
+const PHASE_DURATION = [0, 1.4, 1.8, 1.6, 3.6, 1.6, Infinity];
+function goPhase(p) {
+  phase = p; phaseStart = performance.now();
+  if (p === 6) {
+    setTimeout(() => document.getElementById('enTitle').classList.add('show'), 300);
+    setTimeout(() => document.getElementById('msg').classList.add('show'), 1400);
+    setTimeout(() => document.getElementById('replay').classList.add('show'), 2400);
+  }
+}
+
+/* ---------- 开场 ---------- */
+const intro = document.getElementById('intro');
+document.getElementById('giftBtn').addEventListener('click', () => {
+  if (started) return;
+  started = true;
+  intro.classList.add('hide');
+  goPhase(1);
+});
+document.getElementById('replay').addEventListener('click', () => location.reload());
+
+/* ---------- 爱心路径（树顶镂空爱心） ---------- */
+function heartPath(c, s) {
+  c.beginPath();
+  c.moveTo(0, s * 0.3);
+  c.bezierCurveTo(0, 0, -s * 0.5, -s * 0.25, -s * 0.5, s * 0.1);
+  c.bezierCurveTo(-s * 0.5, s * 0.45, 0, s * 0.65, 0, s);
+  c.bezierCurveTo(0, s * 0.65, s * 0.5, s * 0.45, s * 0.5, s * 0.1);
+  c.bezierCurveTo(s * 0.5, -s * 0.25, 0, 0, 0, s * 0.3);
+  c.closePath();
+}
+
+/* ---------- 主循环 ---------- */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 16.6, 3);
+  last = now;
+  const t = (now - phaseStart) / 1000;
+
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = 'rgba(4, 3, 9, 0.3)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter';
+
+  const cx = CONFIG.treeCenterX(), baseY = CONFIG.treeBaseY(), th = CONFIG.treeHeight();
+
+  /* 背景星尘 */
+  for (const s of stars) {
+    s.tw += 0.02 * dt;
+    const a = s.o * (0.5 + Math.sin(s.tw) * 0.5);
+    ctx.fillStyle = `rgba(255,235,245,${a})`;
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  /* 阶段 1：礼物盒处一团粉光 */
+  if (phase === 1) {
+    const glow = ctx.createRadialGradient(cx, baseY + 10, 0, cx, baseY + 10, 120);
+    glow.addColorStop(0, 'hsla(330, 100%, 85%, 0.85)');
+    glow.addColorStop(0.4, 'hsla(330, 90%, 65%, 0.35)');
+    glow.addColorStop(1, 'hsla(330, 90%, 60%, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(cx, baseY + 10, 120, 0, Math.PI * 2); ctx.fill();
+  }
+
+  /* 阶段 2：螺旋光轨自下而上描画 */
+  if (phase === 2) {
+    const prog = Math.min(t / 1.6, 1);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < spiral.length; i++) {
+      const pt = spiral[i];
+      if (pt.t > prog) break;
+      const pulse = 0.4 + Math.sin(now / 200 + i) * 0.3;
+      ctx.strokeStyle = `hsla(330, 90%, 80%, ${pulse})`;
+      ctx.lineWidth = 1.6;
+      const nxt = spiral[Math.min(i + 1, spiral.length - 1)];
+      ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(nxt.x, nxt.y); ctx.stroke();
+    }
+  }
+
+  /* 阶段 3：底部一片弥散粉光（参考视频的光雾层） */
+  if (phase === 3 || phase >= 4) {
+    const fog = phase === 3 ? easeOutCubic(Math.min(t / 1.4, 1)) : 1;
+    const fg = ctx.createRadialGradient(cx, baseY + 6, 0, cx, baseY + 6, Math.min(W, H) * 0.34);
+    fg.addColorStop(0, `hsla(330, 90%, 80%, ${0.5 * fog})`);
+    fg.addColorStop(0.6, `hsla(330, 80%, 62%, ${0.22 * fog})`);
+    fg.addColorStop(1, 'hsla(330, 80%, 60%, 0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.ellipse(cx, baseY + 6, Math.min(W, H) * 0.34, Math.min(W, H) * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  /* 阶段 4：粒子自下而上聚拢成树 */
+  let gather = 0;
+  if (phase === 1 || phase === 2) gather = 0;
+  else if (phase === 3) gather = 0;
+  else if (phase === 4) gather = easeInOut(Math.min(t / 3.4, 1));
+  else gather = 1;
+
+  for (const p of treeParticles) {
+    p.tw += p.twSpeed * dt;
+    // 分层生长：底部先成型，顶部跟上
+    const local = Math.min(Math.max((gather - p.grow * 0.45) / 0.55, 0), 1);
+    const g = easeOutCubic(local);
+    p.x = lerp(p.sx, p.tx, g);
+    p.y = lerp(p.sy, p.ty, g);
+    const flicker = 0.55 + Math.sin(p.tw) * 0.45;
+    const alpha = (0.3 + flicker * 0.6) * p.light * (phase === 0 ? 0 : 1);
+    const rg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 3);
+    rg.addColorStop(0, `hsla(${p.hue}, 90%, 84%, ${alpha})`);
+    rg.addColorStop(1, `hsla(${p.hue}, 90%, 60%, 0)`);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 3, 0, Math.PI * 2); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = `hsla(${p.hue}, 100%, 95%, ${alpha})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.7, 0, Math.PI * 2); ctx.fill();
+  }
+
+  /* 阶段 5：三条粉色螺旋灯带（断续发光光点） */
+  if (phase >= 5) {
+    const ribbonProg = phase === 5 ? Math.min(t / 1.4, 1) : 1;
+    const turns = 3;
+    for (let k = 0; k < 3; k++) {
+      const phaseOff = (k / 3) * Math.PI * 2;
+      for (let i = 0; i < 110; i++) {
+        const rt = i / 109;
+        if (rt > ribbonProg) break;
+        const ang = rt * Math.PI * turns + phaseOff + now / 1100;
+        const y = baseY - rt * th;
+        const radius = (1 - rt) * Math.min(W, H) * 0.24 + 5;
+        const x = cx + Math.cos(ang) * radius;
+        const pulse = 0.5 + Math.sin(now / 280 + i * 0.7 + k) * 0.5;
+        // 断续：隔点抽稀，形成灯带颗粒感
+        if (i % 2 === 0 && pulse > 0.15) {
+          ctx.fillStyle = `hsla(335, 100%, ${78 + pulse * 16}%, ${0.6 + pulse * 0.4})`;
+          ctx.beginPath(); ctx.arc(x, y, 1.4 + pulse, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+  }
+
+  /* 阶段 5：树顶镂空爱心 */
+  if (phase >= 5) {
+    const heartT = easeOutCubic(Math.min(((phase === 5 ? t : 9) - 0.9) / 1.4, 1));
+    if (heartT > 0) {
+      const hx = cx, hy = baseY - th - 16;
+      const beat = 1 + Math.sin(now / 380) * 0.06;
+      const s = 17 * heartT * beat;
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.shadowColor = 'rgba(255,120,180,0.9)';
+      ctx.shadowBlur = 22;
+      ctx.strokeStyle = 'hsla(335, 95%, 80%, 0.95)';
+      ctx.lineWidth = 2;
+      heartPath(ctx, s);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /* 阶段推进 */
+  if (phase < 6 && t > PHASE_DURATION[phase]) goPhase(phase + 1);
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+let rsz;
+window.addEventListener('resize', () => {
+  clearTimeout(rsz);
+  rsz = setTimeout(() => { buildTreeTargets(); buildSpiral(); initStars(); }, 200);
+});
+</script>
+</body>
+</html>
