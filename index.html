@@ -383,7 +383,7 @@ function burst(x,y){
 }
 
 /* ============================ 阶段时间线 ============================ */
-let started=false, startAt=0;
+let started=false, startAt=0, photoPopped=false;
 const T={gather:1.6, form:5.0};
 function phaseAt(el){ if(el<T.gather)return 0; if(el<T.form)return 1; return 2; }
 
@@ -583,6 +583,11 @@ function loop(ts){
   if(phaseAt(elapsed)>=2){
     document.getElementById('card').classList.add('show');
     startMusic();
+    // 树完整成型后稍作停顿，拍立得自动吐出卡片
+    if(!photoPopped && elapsed>=T.form+1.2){
+      photoPopped=true;
+      document.getElementById('polaroid').classList.add('open');
+    }
   }
   requestAnimationFrame(loop);
 }
